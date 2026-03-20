@@ -1,0 +1,54 @@
+---
+title: Relationships
+description: How tables connect in the Vroom database.
+icon: diagram-project
+---
+
+## Entity relationship diagram
+
+```mermaid
+erDiagram
+    auth_users ||--|| users : "auth_id"
+    users ||--o{ events : "user_id"
+    users ||--o| events : "active_event_id"
+    providers ||--o{ event_providers : "provider_id"
+    events ||--o{ event_providers : "event_id (nullable)"
+    events ||--o| providers : "provider_id (chosen venue)"
+    events ||--o{ messages : "event_id"
+    event_providers ||--o{ messages : "event_provider_id"
+    event_providers ||--o{ pricing_history : "via provider_id + event_id"
+    event_providers ||--o{ pending_approvals : "event_provider_id"
+    providers ||--o{ pricing_history : "provider_id"
+    messages ||--o{ pricing_history : "message_id"
+    events ||--o{ proposals : "event_id"
+```
+
+## Many-to-many: events and providers
+
+Events and providers are linked through `event_providers`. A single provider can be connected to multiple events, and a single event can have multiple providers.
+
+```mermaid
+graph LR
+    E1[Holiday Party] --- EP1[status: viable] --- P1[The Grand Loft]
+    E1 --- EP2[status: rejected] --- P2[Skyline Rooftop]
+    E1 --- EP3[status: outreach_sent] --- P3[Beats & Grooves DJ]
+    E2[Product Launch] --- EP4[status: shortlisted] --- P1
+    E2 --- EP5[status: queued] --- P2
+```
+
+## Key foreign key patterns
+
+<AccordionGroup>
+  <Accordion title="users → events">
+    `events.user_id` references `users.id` (NOT `auth.users.id`). When querying events for an authenticated user, always resolve through the `users` table first.
+  </Accordion>
+  <Accordion title="event_providers.event_id is nullable">
+    Some providers are contacted through sourcing-only outreach (not tied to a user event). The `event_id` on `event_providers` is nullable to support this.
+  </Accordion>
+  <Accordion title="messages link to both events and event_providers">
+    A message can reference both an `event_id` (for general event chat) and an `event_provider_id` (for provider-specific communication). Pre-event chat messages have a null `event_id` but include a `user_id` in metadata.
+  </Accordion>
+  <Accordion title="pricing_history is immutable">
+    Each quote from a provider creates a new `pricing_history` row rather than updating an existing one. This preserves the full negotiation history. The `stage` field tracks whether it's an initial `offer`, a `counter`, or a `finalized` price.
+  </Accordion>
+</AccordionGroup>

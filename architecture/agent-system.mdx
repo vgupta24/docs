@@ -1,0 +1,110 @@
+---
+title: Agent System
+description: How the conversational AI agent works.
+icon: robot
+---
+
+The conversational agent lives in `src/lib/text-agent/`. It handles both web chat and SMS interactions, guiding users through event planning via a phase-based system.
+
+## Agent pipeline
+
+The core loop in `agent-pipeline.ts`:
+
+<Steps>
+  <Step title="Load context">
+    User profile, events, active event, and recent messages.
+  </Step>
+  <Step title="Build prompt">
+    Phase-specific system prompt assembled from `prompts/`.
+  </Step>
+  <Step title="Call LLM">
+    Send system prompt + conversation history + tool definitions to OpenRouter.
+  </Step>
+  <Step title="Parse response">
+    Extract text and/or tool calls from the LLM response.
+  </Step>
+  <Step title="Execute tools">
+    Run any requested tools and append results to the conversation.
+  </Step>
+  <Step title="Loop or return">
+    If tools were called, go back to step 3 (max 5 iterations). Otherwise, return the final text response.
+  </Step>
+</Steps>
+
+```mermaid
+flowchart LR
+    A[User message] --> B[Load context]
+    B --> C[Build prompt]
+    C --> D[Call LLM]
+    D --> E{Tool calls?}
+    E -->|Yes| F[Execute tools]
+    F --> D
+    E -->|No| G[Return response]
+```
+
+## Phases
+
+The agent progresses through phases based on which event fields have been collected. Phase logic lives in `checklist.ts`.
+
+| Phase | Trigger | Agent behavior |
+|-------|---------|---------------|
+| **greeting** | No occasion collected yet | Introduce itself, ask about the event |
+| **exploring** | Has occasion, no vibe | Ask about style and preferences |
+| **detailing** | Has occasion + vibe, missing other fields | Collect headcount, budget, dates |
+| **creating** | All required fields collected, no event | Auto-create the event record |
+| **searching** | Event exists, no providers yet | Search for and shortlist venues/vendors |
+| **managing** | Event has providers | Manage outreach, follow-ups, negotiations |
+
+### Required fields
+
+These must be collected before an event can be created:
+
+- **occasion** — type of event (birthday, wedding, corporate, etc.)
+- **vibe** — style/atmosphere
+- **headcount** — number of guests
+- **budget** — maximum budget
+- **dates** — start and end dates
+
+### Optional fields
+
+`time_frame`, `venue_preference`, `neighborhoods`, `cuisines`, `venue_types`, `vendor_needs`, `description`
+
+## Tools
+
+The agent has 10 tools available, defined in `tools.ts`:
+
+| Tool | Description |
+|------|-------------|
+| `create_event` | Create a new event with collected fields |
+| `update_event` | Update event fields (may transition to `draft_complete`) |
+| `get_event_context` | Retrieve full event details with providers and messages |
+| `search_providers` | Search the provider directory by type, category, city, query |
+| `shortlist_provider` | Add a provider to an event (max 3: 1 venue + 2 vendors) |
+| `generate_proposal` | Generate a proposal and set status to `proposal_sent` |
+| `generate_invoice` | Generate an invoice and set status to `invoice_sent` |
+| `send_outreach` | Send an outreach email via AgentMail |
+| `update_provider_status` | Change an event_provider's contact status |
+| `list_user_events` | List all events for the current user |
+
+## Entry points
+
+The agent is invoked from two API routes:
+
+- **`POST /api/chat`** — web chat, calls `handleMessage` with `channel: 'web'`
+- **`POST /api/webhooks/linq`** — SMS webhook, calls `handleMessage` with `channel: 'sms'`
+
+Both resolve to the same `handleMessage` function in `router.ts`, which loads the session and runs the agent pipeline.
+
+## Key files
+
+| File | Purpose |
+|------|---------|
+| `agent-pipeline.ts` | Main loop: prompt → LLM → tools → repeat |
+| `router.ts` | Entry point, `handleMessage` function |
+| `checklist.ts` | Phase derivation from collected fields |
+| `tools.ts` | Tool definitions and response parsing |
+| `history.ts` | Message persistence and LLM formatting |
+| `session.ts` | Session loading from users/events tables |
+| `prompt-builder.ts` | Assembles the system prompt |
+| `event-creator.ts` | Auto-creates events when fields are complete |
+| `prompts/` | Phase-specific system prompt templates |

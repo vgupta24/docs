@@ -1,33 +1,51 @@
 ---
-title: 'Introduction'
-description: 'Example section for showcasing API endpoints'
+title: API Reference
+sidebarTitle: Overview
+description: All Vroom API endpoints.
+icon: code
 ---
 
-<Note>
-  If you're not looking to build API reference documentation, you can delete
-  this section by removing the api-reference folder.
-</Note>
+Vroom exposes its functionality through Next.js API routes at `/api/*`. These handle chat, provider search, authentication, and inbound webhooks.
 
-## Welcome
+## Base URL
 
-There are two ways to build API documentation: [OpenAPI](https://mintlify.com/docs/api-playground/openapi/setup) and [MDX components](https://mintlify.com/docs/api-playground/mdx/configuration). For the starter kit, we are using the following OpenAPI specification.
-
-<Card
-  title="Plant Store Endpoints"
-  icon="leaf"
-  href="https://github.com/mintlify/starter/blob/main/api-reference/openapi.json"
->
-  View the OpenAPI specification file
-</Card>
+```
+http://localhost:3000/api   # Local development
+https://your-domain.com/api # Production
+```
 
 ## Authentication
 
-All API endpoints are authenticated using Bearer tokens and picked up from the specification file.
+Most endpoints use Supabase Auth. The auth callback at `/api/auth/callback` handles OAuth code exchange. User-facing endpoints check the session via `getAuthenticatedClient()`.
 
-```json
-"security": [
-  {
-    "bearerAuth": []
-  }
-]
-```
+Webhook endpoints use shared secrets for verification (`AGENTMAIL_WEBHOOK_SECRET`, `LINQ_WEBHOOK_SECRET`).
+
+## Endpoints at a glance
+
+### Chat & Agent
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | [`/api/chat`](/api-reference/endpoints/chat) | Send a message to the AI agent |
+| POST | [`/api/poll-replies`](/api-reference/endpoints/poll-replies) | Poll AgentMail for provider replies |
+
+### Providers
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | [`/api/providers/search`](/api-reference/endpoints/search-providers) | Search the provider directory |
+
+### User & Auth
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | [`/api/auth/callback`](/api-reference/endpoints/auth-callback) | OAuth callback handler |
+| POST | [`/api/verify-phone`](/api-reference/endpoints/verify-phone) | Phone OTP verification |
+| GET | [`/api/onboarding/check-event`](/api-reference/endpoints/check-event) | Check if user has events |
+
+### Webhooks
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | [`/api/webhooks/agentmail`](/api-reference/endpoints/webhook-agentmail) | Inbound email webhook |
+| POST | [`/api/webhooks/linq`](/api-reference/endpoints/webhook-linq) | Inbound SMS webhook |

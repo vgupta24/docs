@@ -1,94 +1,81 @@
 ---
-title: 'Development'
-description: 'Preview changes locally to update your docs'
+title: Development
+description: Building, testing, and deploying Vroom.
+icon: wrench
 ---
 
-<Info>
-  **Prerequisites**:
-  - Node.js version 19 or higher
-  - A docs repository with a `docs.json` file
-</Info>
+## Building
 
-Follow these steps to install and run Mintlify on your operating system.
-
-<Steps>
-<Step title="Install the Mintlify CLI">
+The build runs from `apps/web/` using `apps/web/src/`. If you edited files in `src/`, sync first:
 
 ```bash
-npm i -g mint
-```
-</Step>
-
-<Step title="Preview locally">
-
-Navigate to your docs directory where your `docs.json` file is located, and run the following command:
-
-```bash
-mint dev
+rsync -av --delete src/ apps/web/src/ && npx next build
 ```
 
-A local preview of your documentation will be available at `http://localhost:3000`.
+Both `tsconfig.json` files (root and `apps/web/`) map `@/*` to their respective `./src/*`.
 
-</Step>
-</Steps>
+## Testing
 
-## Custom ports
-
-By default, Mintlify uses port 3000. You can customize the port Mintlify runs on by using the `--port` flag. For example, to run Mintlify on port 3333, use this command:
-
-```bash
-mint dev --port 3333
-```
-
-If you attempt to run Mintlify on a port that's already in use, it will use the next available port:
-
-```md
-Port 3000 is already in use. Trying 3001 instead.
-```
-
-## Mintlify versions
-
-Please note that each CLI release is associated with a specific version of Mintlify. If your local preview does not align with the production version, please update the CLI:
-
-```bash
-npm mint update
-```
-
-## Validating links
-
-The CLI can assist with validating links in your documentation. To identify any broken links, use the following command:
-
-```bash
-mint broken-links
-```
+<Tabs>
+  <Tab title="All tests">
+    ```bash
+    npm run test
+    ```
+  </Tab>
+  <Tab title="Unit tests">
+    ```bash
+    npx vitest
+    ```
+  </Tab>
+  <Tab title="Component tests">
+    ```bash
+    npx vitest --config vitest.component.config.ts
+    ```
+  </Tab>
+  <Tab title="E2E tests">
+    ```bash
+    npx playwright test
+    ```
+  </Tab>
+</Tabs>
 
 ## Deployment
 
-If the deployment is successful, you should see the following:
+Each app deploys independently via Vercel. Set the **Root Directory** in Vercel project settings:
 
-<Frame>
-  <img src="/images/checks-passed.png" alt="Screenshot of a deployment confirmation message that says All checks have passed." style={{ borderRadius: '0.5rem' }} />
-</Frame>
+| App | Root Directory |
+|-----|---------------|
+| Web | `apps/web` |
+| Sourcing | `apps/sourcing` |
 
-## Code formatting
-
-We suggest using extensions on your IDE to recognize and format MDX. If you're a VSCode user, consider the [MDX VSCode extension](https://marketplace.visualstudio.com/items?itemName=unifiedjs.vscode-mdx) for syntax highlighting, and [Prettier](https://marketplace.visualstudio.com/items?itemName=esbenp.prettier-vscode) for code formatting.
-
-## Troubleshooting
+## Conventions
 
 <AccordionGroup>
-  <Accordion title='Error: Could not load the "sharp" module using the darwin-arm64 runtime'>
-
-    This may be due to an outdated version of node. Try the following:
-    1. Remove the currently-installed version of the CLI: `npm remove -g mint`
-    2. Upgrade to Node v19 or higher.
-    3. Reinstall the CLI: `npm i -g mint`
+  <Accordion title="Server actions">
+    Server actions live in `src/app/actions/`. Use `createServiceRoleClient()` for DB writes that bypass RLS, and `getAuthenticatedClient()` for auth-gated reads.
   </Accordion>
+  <Accordion title="User lookup pattern">
+    Always resolve `users.id` from `auth.uid()` before querying events. The `events.user_id` column references `users.id`, not `auth.users.id`.
 
-  <Accordion title="Issue: Encountering an unknown error">
-  
-    Solution: Go to the root of your device and delete the `~/.mintlify` folder. Then run `mint dev` again.
+    ```typescript
+    const { data: { user } } = await supabase.auth.getUser()
+    const { data: userRow } = await serviceClient
+      .from('users').select('id').eq('auth_id', user.id).single()
+    const { data: events } = await serviceClient
+      .from('events').select('*').eq('user_id', userRow.id)
+    ```
+  </Accordion>
+  <Accordion title="Table name constants">
+    Always reference tables via the `TABLE` constant:
+
+    ```typescript
+    import { TABLE } from '@/lib/constants'
+    // TABLE.EVENTS, TABLE.PROVIDERS, TABLE.USERS,
+    // TABLE.EVENT_PROVIDERS, TABLE.MESSAGES,
+    // TABLE.PRICING_HISTORY, TABLE.PENDING_APPROVALS
+    ```
+  </Accordion>
+  <Accordion title="UI components">
+    Components use Radix/shadcn patterns in `src/components/ui/`. The app uses a dark theme with CSS variables (`--user-purple`, `--user-border`, `--user-bg`, `--user-text`).
   </Accordion>
 </AccordionGroup>
-
-Curious about what changed in the latest CLI version? Check out the [CLI changelog](https://www.npmjs.com/package/mintlify?activeTab=versions).

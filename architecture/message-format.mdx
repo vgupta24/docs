@@ -1,0 +1,102 @@
+---
+title: Message Format
+description: How messages are structured and routed between users, agent, and providers.
+icon: envelope
+---
+
+All messages in Vroom use a directional `sender_type` / `receiver_type` model rather than a simple `role` field. This supports three-party communication between users, the AI agent, and providers.
+
+## Sender and receiver types
+
+```typescript
+type SenderType = 'agent' | 'provider' | 'user'
+type ReceiverType = 'agent' | 'provider' | 'user'
+```
+
+## Channels
+
+| Channel | Used for |
+|---------|----------|
+| `chat` | Web chat between user and agent |
+| `email` | Email communication with providers (via AgentMail) |
+| `sms` | SMS chat between user and agent (via Linq) |
+| `system` | Internal system messages |
+
+## Message examples
+
+<Tabs>
+  <Tab title="User → Agent (chat)">
+    ```json
+    {
+      "sender_type": "user",
+      "sender_id": "user-uuid",
+      "receiver_type": "agent",
+      "receiver_id": null,
+      "channel": "chat",
+      "content": "I want to plan a birthday party for 50 people"
+    }
+    ```
+  </Tab>
+  <Tab title="Agent → User (chat)">
+    ```json
+    {
+      "sender_type": "agent",
+      "sender_id": null,
+      "receiver_type": "user",
+      "receiver_id": "user-uuid",
+      "channel": "chat",
+      "content": "Great! Let me help you plan that. What kind of vibe are you going for?"
+    }
+    ```
+  </Tab>
+  <Tab title="Agent → Provider (email)">
+    ```json
+    {
+      "sender_type": "agent",
+      "sender_id": null,
+      "receiver_type": "provider",
+      "receiver_id": "provider-uuid",
+      "channel": "email",
+      "content": "Hi, we're planning a birthday party for 50 guests..."
+    }
+    ```
+  </Tab>
+  <Tab title="Provider → Agent (email)">
+    ```json
+    {
+      "sender_type": "provider",
+      "sender_id": "provider-uuid",
+      "receiver_type": "agent",
+      "receiver_id": null,
+      "channel": "email",
+      "content": "Thanks for reaching out! We have availability on March 15..."
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Message analysis
+
+Inbound provider messages include AI-generated analysis stored in the `analysis` JSONB column:
+
+```typescript
+interface MessageAnalysis {
+  isAvailable: boolean
+  hasQuote: boolean
+  quoteAmount: number | null
+  askingForDetails: boolean
+  askingForBudget: boolean
+  questions: string[]
+  summary: string
+}
+```
+
+The `decision` JSONB column captures the AI's recommended next action:
+
+```typescript
+interface MessageDecision {
+  outcome: 'VIABLE' | 'NEGOTIATE' | 'REJECT' | 'ESCALATE'
+  confidence: 'HIGH' | 'MEDIUM' | 'LOW'
+  reasoning: string
+}
+```

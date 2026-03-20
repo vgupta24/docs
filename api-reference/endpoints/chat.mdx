@@ -1,0 +1,55 @@
+---
+title: Chat
+description: Send a message to the AI agent.
+---
+
+## POST /api/chat
+
+Send a user message to the conversational AI agent and receive a response. The agent processes the message through its pipeline, potentially calling tools (creating events, searching providers, etc.) before responding.
+
+### Request body
+
+```json
+{
+  "message": "I want to plan a birthday party for 50 people",
+  "eventId": "optional-event-uuid"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `message` | string | Yes | The user's message text |
+| `eventId` | string | No | UUID of an existing event to continue planning |
+
+### Response
+
+```json
+{
+  "response": "Great! I'd love to help you plan a birthday party. What kind of vibe are you going for?",
+  "eventId": "event-uuid-if-created",
+  "toolResults": [
+    {
+      "tool": "create_event",
+      "success": true
+    }
+  ]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `response` | string | The agent's text response |
+| `eventId` | string \| null | Event ID (set if an event was created or already active) |
+| `toolResults` | array | List of tool calls the agent made during processing |
+| `toolResults[].tool` | string | Name of the tool that was called |
+| `toolResults[].success` | boolean | Whether the tool call succeeded |
+
+### Authentication
+
+Requires a valid Supabase session. The authenticated user is resolved to a `users` row to load context.
+
+### Notes
+
+- The agent may make up to 5 tool calls in a single request before returning
+- If the LLM returns only tool calls with no text, a synthetic response is generated
+- The `channel` is set to `web` for all calls through this endpoint

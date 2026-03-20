@@ -1,97 +1,55 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: Welcome to Vroom
+sidebarTitle: Introduction
+description: AI-powered event planning platform that finds venues, sends outreach, and manages provider pipelines.
+icon: house
 ---
 
-## Setting up
-
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
+Vroom is an AI-powered event planning platform. Users chat with a conversational agent to plan events — the agent finds venues and vendors, sends outreach emails, negotiates pricing, and manages the entire provider pipeline.
 
 <Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get the app running locally in minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Architecture" icon="sitemap" href="/architecture/overview">
+    Understand how the monorepo and services fit together.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Agent System" icon="robot" href="/architecture/agent-system">
+    How the conversational AI agent works.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/api-reference/introduction">
+    Every endpoint documented.
   </Card>
 </Columns>
 
-## Create beautiful pages
+## How it works
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="User chats with the agent">
+    Through web chat or SMS, users describe their event — occasion, headcount, budget, dates, and preferences.
+  </Step>
+  <Step title="Agent creates the event">
+    Once all required fields are collected, the agent auto-creates an event record and transitions to provider search.
+  </Step>
+  <Step title="Venues and vendors are found">
+    The agent searches the provider directory by type, category, city, and capacity to build a shortlist.
+  </Step>
+  <Step title="Outreach emails go out">
+    The agent drafts personalized outreach emails. A human reviews and approves them before they're sent via AgentMail.
+  </Step>
+  <Step title="Replies are parsed and managed">
+    Inbound emails are analyzed by AI — pricing is extracted, availability is confirmed, and the agent decides whether each provider is viable, needs negotiation, or should be rejected.
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Tech stack
 
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+| Layer | Technology |
+|-------|-----------|
+| Frontend | Next.js 16, React, Radix/shadcn UI |
+| Backend | Next.js API routes, Server Actions |
+| Database | Supabase (PostgreSQL + Auth + RLS) |
+| AI | Claude (Anthropic), OpenRouter |
+| Email | AgentMail |
+| SMS | Linq, Twilio Verify |
+| Infra | Turborepo monorepo, Vercel |

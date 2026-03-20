@@ -1,0 +1,27 @@
+---
+title: Auth Callback
+description: OAuth callback handler.
+---
+
+## GET /api/auth/callback
+
+Handles the OAuth callback from Supabase Auth. Exchanges the authorization code for a session, ensures the user has an AgentMail inbox, and redirects to the appropriate page.
+
+### Query parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `code` | string | Authorization code from Supabase Auth |
+
+### Redirect logic
+
+After successful authentication:
+
+1. If the user has no phone number → redirect to `/onboarding`
+2. If the user has no events → redirect to `/onboarding`
+3. Otherwise → redirect to `/events`
+
+### Notes
+
+- Creates an AgentMail inbox for the user if one doesn't exist
+- The auth flow uses Supabase's built-in OAuth providers

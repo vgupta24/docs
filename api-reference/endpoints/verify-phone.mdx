@@ -1,0 +1,73 @@
+---
+title: Verify Phone
+description: Phone number OTP verification via Twilio.
+---
+
+## POST /api/verify-phone
+
+Two-step phone verification using Twilio Verify. First send an OTP, then verify it.
+
+### Step 1: Send OTP
+
+**Request:**
+
+```json
+{
+  "action": "send",
+  "phone": "+15551234567"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `action` | string | Must be `"send"` |
+| `phone` | string | Phone number in E.164 format |
+
+**Response:**
+
+```json
+{
+  "sent": true,
+  "phone": "+15551234567"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `sent` | boolean | Whether the OTP was sent successfully |
+| `phone` | string | The formatted phone number |
+
+### Step 2: Verify code
+
+**Request:**
+
+```json
+{
+  "action": "verify",
+  "phone": "+15551234567",
+  "code": "123456"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `action` | string | Must be `"verify"` |
+| `phone` | string | Same phone number from step 1 |
+| `code` | string | The 6-digit OTP |
+
+**Response:**
+
+```json
+{
+  "verified": true
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `verified` | boolean | Whether the code was verified successfully |
+
+### Notes
+
+- On successful verification, the phone number is saved to the `users` table
+- Uses Twilio Verify (not raw SMS) for secure OTP delivery

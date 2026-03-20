@@ -1,0 +1,49 @@
+---
+title: Linq Webhook
+description: Inbound SMS webhook from Linq.
+---
+
+## POST /api/webhooks/linq
+
+Receives inbound SMS messages from Linq when a user texts the Vroom phone number. Routes the message through the same agent pipeline as web chat.
+
+### Request body
+
+Sent by Linq when an SMS is received:
+
+```json
+{
+  "type": "message.received",
+  "data": {
+    "from": "+15551234567",
+    "body": "I want to plan a party"
+  }
+}
+```
+
+### Processing flow
+
+<Steps>
+  <Step title="Validate">
+    Verifies the webhook secret via `LINQ_WEBHOOK_SECRET` header.
+  </Step>
+  <Step title="Resolve user">
+    Resolves the phone number to a `users` row.
+  </Step>
+  <Step title="Run agent">
+    Calls `handleMessage` with `channel: 'sms'`.
+  </Step>
+  <Step title="Respond">
+    Sends the agent's response back via Linq SMS.
+  </Step>
+</Steps>
+
+### Authentication
+
+Verified via `LINQ_WEBHOOK_SECRET` header.
+
+### Notes
+
+- If the phone number doesn't match any user, the message is not processed
+- The agent pipeline is identical to web chat — same tools, same phases
+- Responses are delivered back as SMS via the Linq API

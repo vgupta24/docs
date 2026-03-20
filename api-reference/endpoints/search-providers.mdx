@@ -1,0 +1,61 @@
+---
+title: Search Providers
+description: Search the venue and vendor directory.
+---
+
+## POST /api/providers/search
+
+Search the provider directory with filters for type, category, city, capacity, and free-text query.
+
+### Request body
+
+```json
+{
+  "type": "venue",
+  "categories": ["restaurant", "rooftop"],
+  "city": "New York",
+  "vetted": true,
+  "min_capacity": 50,
+  "query": "upscale cocktail bar",
+  "event_id": "event-uuid",
+  "limit": 10,
+  "offset": 0
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `type` | string | No | `venue` or `vendor` |
+| `categories` | string[] | No | Filter by category |
+| `city` | string | No | Filter by city |
+| `vetted` | boolean | No | Only return vetted providers |
+| `min_capacity` | number | No | Minimum guest capacity |
+| `query` | string | No | Free-text search (uses embeddings if available) |
+| `event_id` | string | No | Exclude providers already linked to this event |
+| `limit` | number | No | Results per page (default: 10) |
+| `offset` | number | No | Pagination offset |
+
+### Response
+
+```json
+{
+  "results": [
+    {
+      "id": "provider-uuid",
+      "name": "The Grand Loft",
+      "type": "venue",
+      "categories": ["event_space", "rooftop"],
+      "email": "events@grandloft.com",
+      "city": "New York",
+      "max_capacity": 200,
+      "vetted": true
+    }
+  ],
+  "total": 42
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `results` | Provider[] | Array of matching providers |
+| `total` | number | Total count for pagination |

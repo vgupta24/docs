@@ -1,0 +1,39 @@
+---
+title: Migrations
+description: Database migration history from initial schema to current unified design.
+icon: timeline
+---
+
+Migrations live in `packages/supabase/migrations/` and `supabase/migrations/`. They track the evolution from separate venue/vendor tables to the current unified schema.
+
+## Migration history
+
+<Steps>
+  <Step title="001 — Base schema">
+    Initial schema with separate tables: `vendors`, `events`, `event_vendors`, `outreach_threads`, `messages`, `parsed_responses`, `decisions`, `automation_logs`, `user_profiles`, `text_agent_sessions`, `text_agent_messages`. Introduced enums for vendor status, decision outcome, confidence level, next action type, message sender, and log event type.
+  </Step>
+  <Step title="002 — Split venues from vendors">
+    Separated venues into their own table. Added `venue_id` to outreach threads. Created sourcing-specific tables: `outreach_campaigns`, `sourcing_messages`, `pricing_data`, `sourcing_pending_approvals`, `sourcing_thread_contexts`.
+  </Step>
+  <Step title="003 — Event knowledgebase">
+    Major refactor: merged `event_vendors` + `outreach_threads` into `event_contacts`. Unified the message format with `role` and `channel` fields. Folded `parsed_responses` and `decisions` into message JSONB columns. Added `agent_state`, `planning_phase`, and `agent_context` to events.
+  </Step>
+  <Step title="004 — Merge providers">
+    Merged `venues` + `vendors` back into a single `providers` table with a `type` field. Updated all foreign keys from `venue_id`/`vendor_id` to `provider_id`.
+  </Step>
+  <Step title="005 — Pre-event chat">
+    Made `messages.event_id` nullable and added `user_id` to support chat messages before an event is created.
+  </Step>
+  <Step title="006 — Sourcing tables">
+    Added sourcing-specific tables (with `IF NOT EXISTS` guards): `outreach_campaigns`, `sourcing_messages`, `pricing_data`, `sourcing_pending_approvals`, `sourcing_thread_contexts`.
+  </Step>
+  <Step title="007 — Consolidated schema">
+    The big unification migration. Renamed `user_profiles` → `users`, restructured `providers`, added new event fields (`user_id` → `users.id`), renamed `event_contacts` → `event_providers` with nullable `event_id`. Introduced `sender_type`/`receiver_type` on messages. Created `pricing_history` and `pending_approvals`. Dropped all legacy tables.
+  </Step>
+  <Step title="008 — Move max_capacity">
+    Moved `max_capacity` from `pricing_history` to `providers` table.
+  </Step>
+  <Step title="009 — Provider embeddings">
+    Enabled pgvector extension. Added `embedding vector(1536)` column to providers with an IVFFlat index. Created `match_providers()` RPC function for semantic search.
+  </Step>
+</Steps>

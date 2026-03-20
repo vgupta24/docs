@@ -1,0 +1,51 @@
+---
+title: AgentMail Webhook
+description: Inbound email webhook from AgentMail.
+---
+
+## POST /api/webhooks/agentmail
+
+Receives inbound email notifications from AgentMail when a provider replies to an outreach email.
+
+### Request body
+
+Sent by AgentMail when an email is received:
+
+```json
+{
+  "type": "message.received",
+  "data": {
+    "thread_id": "thread-id",
+    "message_id": "message-id",
+    "from": "venue@example.com",
+    "subject": "Re: Event inquiry",
+    "text": "Thanks for reaching out! We have availability..."
+  }
+}
+```
+
+### Processing flow
+
+<Steps>
+  <Step title="Validate">
+    Verifies the webhook secret via `AGENTMAIL_WEBHOOK_SECRET` header.
+  </Step>
+  <Step title="Match">
+    Matches the inbound email to an `event_provider` record via thread ID.
+  </Step>
+  <Step title="Store">
+    Stores the message in the `messages` table with `sender_type: 'provider'`.
+  </Step>
+  <Step title="Trigger">
+    Fires a `message.inbound.new` Inngest event for automated analysis.
+  </Step>
+</Steps>
+
+### Authentication
+
+Verified via `AGENTMAIL_WEBHOOK_SECRET` header.
+
+### Notes
+
+- Only handles `message.received` event type
+- If the sender can't be matched to a known contact, the message is logged but not processed

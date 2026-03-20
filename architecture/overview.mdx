@@ -1,0 +1,79 @@
+---
+title: Architecture Overview
+sidebarTitle: Overview
+description: How the Vroom monorepo is structured.
+icon: sitemap
+---
+
+Vroom is a Turborepo monorepo that consolidates two previously separate repos:
+
+- **venuemailagent** → `apps/web/` (Next.js 16, TypeScript)
+- **vroomsourcing** → `apps/sourcing/` (Python, FastAPI)
+
+Both apps share the same Supabase database.
+
+## Directory structure
+
+<Tree>
+  <Folder name="src" defaultOpen>
+    <Folder name="app" defaultOpen>
+      <Folder name="api" />
+      <Folder name="actions" />
+      <Folder name="(auth)" />
+      <Folder name="chat" />
+      <Folder name="events" />
+      <Folder name="admin" />
+      <Folder name="onboarding" />
+    </Folder>
+    <Folder name="components" />
+    <Folder name="lib" defaultOpen>
+      <Folder name="text-agent" />
+      <Folder name="constants" />
+      <Folder name="supabase" />
+      <Folder name="search" />
+    </Folder>
+    <Folder name="types" />
+    <Folder name="inngest" />
+  </Folder>
+  <Folder name="apps">
+    <Folder name="web/src" />
+    <Folder name="sourcing" />
+  </Folder>
+  <Folder name="packages">
+    <Folder name="supabase" />
+  </Folder>
+  <Folder name="supabase" />
+  <Folder name="e2e" />
+</Tree>
+
+## Data flow
+
+```mermaid
+flowchart TD
+    A[User chats with agent] -->|messages table| B[Agent extracts event details]
+    B -->|events table| C[Event created]
+    C --> D[Agent searches providers DB]
+    D -->|event_providers table| E[Providers shortlisted]
+    E --> F[Agent generates outreach emails]
+    F -->|pending_approvals table| G[Human reviews drafts]
+    G -->|approved| H[Email sent via AgentMail]
+    H -->|messages + event_providers| I[Outreach sent]
+    I --> J[Provider replies]
+    J -->|messages table| K[Agent parses reply]
+    K -->|pricing_history| L[Pricing extracted]
+    K -->|event_providers| M[Decision: VIABLE / REJECT / ESCALATE]
+    M -->|if no reply| N[Auto follow-up at 3d / 7d]
+```
+
+## Services and integrations
+
+| Service | Purpose | Config key |
+|---------|---------|------------|
+| **Supabase** | PostgreSQL database, Auth, RLS | `NEXT_PUBLIC_SUPABASE_URL` |
+| **Claude / OpenRouter** | LLM for agent conversations and analysis | `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY` |
+| **AgentMail** | Programmatic email send/receive | `AGENTMAIL_WEBHOOK_SECRET` |
+| **Linq** | SMS messaging for agent chat | `LINQ_API_TOKEN`, `LINQ_WEBHOOK_SECRET` |
+| **Twilio Verify** | Phone number OTP verification | `TWILIO_ACCOUNT_SID`, `TWILIO_VERIFY_SID` |
+| **Mapbox** | Map display for venue locations | `NEXT_PUBLIC_MAPBOX_TOKEN` |
+| **Inngest** | Background jobs (outreach, follow-ups, decisions) | via `/api/inngest` |
+| **Vercel** | Hosting and deployment | per-app root directory |

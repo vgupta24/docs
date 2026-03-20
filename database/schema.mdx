@@ -1,0 +1,226 @@
+---
+title: Database Schema
+description: Tables, columns, and types in the Vroom database.
+icon: database
+---
+
+Vroom uses Supabase (PostgreSQL) with 8 core tables. All IDs are UUIDs. Monetary amounts are stored in **cents**.
+
+## Tables
+
+### users
+
+User profiles linked to Supabase Auth.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | Primary key |
+| `auth_id` | uuid | FK → `auth.users`, unique |
+| `phone_number` | text | Unique, set during onboarding |
+| `name` | text | |
+| `markdown` | text | Memories and preferences |
+| `active_event_id` | uuid | FK → `events` |
+| `created_at` | timestamptz | |
+| `updated_at` | timestamptz | |
+
+### providers
+
+Directory of venues and vendors.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | Primary key |
+| `name` | text | NOT NULL |
+| `type` | text | `venue` or `vendor` |
+| `categories` | text[] | e.g. `{bar, restaurant}` |
+| `email` | text | NOT NULL, unique (lowercased) |
+| `website` | text | |
+| `instagram` | text | |
+| `city` | text | |
+| `serviced_areas` | text[] | Vendors only |
+| `location_address` | text | |
+| `latitude` | float | |
+| `longitude` | float | |
+| `markdown` | text | Semantic metadata |
+| `vetted` | boolean | Quality flag |
+| `max_capacity` | int | |
+| `embedding` | vector(1536) | For semantic search (pgvector) |
+| `created_at` | timestamptz | |
+| `updated_at` | timestamptz | |
+
+### events
+
+What users are planning.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | Primary key |
+| `user_id` | uuid | FK → `users.id` (NOT `auth.users`) |
+| `provider_id` | uuid | FK → `providers` (chosen venue) |
+| `name` | text | Default: "My Event" |
+| `category` | text | birthday, wedding, corporate, etc. |
+| `status` | text | See [event status values](#event-status) |
+| `description` | text | |
+| `headcount` | int | |
+| `max_budget` | int | In cents |
+| `date_start` | date | |
+| `date_end` | date | |
+| `neighborhoods` | text[] | |
+| `providers_needed` | text[] | e.g. `{DJ, catering}` |
+| `requirements` | jsonb | |
+| `stripe` | jsonb | Payment state |
+| `agent_state` | text | `idle`, `planning`, `managing` |
+| `planning_phase` | text | |
+| `agent_context` | jsonb | Discovered venues, collected fields |
+| `created_at` | timestamptz | |
+| `updated_at` | timestamptz | |
+
+<Warning>
+  **Critical FK pattern:** `events.user_id` references `users.id` — NOT `auth.users.id`. Always look up the user row first:
+
+  ```typescript
+  const { data: { user } } = await supabase.auth.getUser()
+  const { data: userRow } = await serviceClient
+    .from('users').select('id').eq('auth_id', user.id).single()
+  const { data: events } = await serviceClient
+    .from('events').select('*').eq('user_id', userRow.id)
+  ```
+</Warning>
+
+### event_providers
+
+Junction table linking events to providers. Tracks the full outreach lifecycle.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | Primary key |
+| `event_id` | uuid | FK → `events` (NULLABLE for sourcing-only) |
+| `provider_id` | uuid | FK → `providers`, NOT NULL |
+| `status` | text | See [contact status values](#contact-status) |
+| `stage` | text | `initial_inquiry`, `negotiation`, `closing` |
+| `decision` | text | `VIABLE`, `NEGOTIATE`, `REJECT`, `ESCALATE` |
+| `confidence` | text | `HIGH`, `MEDIUM`, `LOW` |
+| `next_action` | text | `AUTO`, `WAITING`, `NEEDS_YOU` |
+| `agentmail_thread_id` | text | |
+| `agentmail_inbox_id` | text | |
+| `follow_up_count` | int | |
+| `last_touch` | timestamptz | |
+| `escalation_reason` | text | |
+| `escalation_category` | text | |
+| `conversation_summary` | text | |
+| `facts_learned` | jsonb | |
+| `open_questions` | jsonb | |
+| `outreach_approved` | boolean | |
+| `discovery_source` | text | |
+| `notes` | text | |
+| `automation_history` | jsonb | |
+| `created_at` | timestamptz | |
+| `updated_at` | timestamptz | |
+
+### messages
+
+All messages across all channels.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | Primary key |
+| `event_id` | uuid | FK → `events` (nullable for pre-event chat) |
+| `event_provider_id` | uuid | FK → `event_providers` (nullable) |
+| `sender_type` | text | `agent`, `provider`, `user` |
+| `sender_id` | uuid | NULL when sender is agent |
+| `receiver_type` | text | `agent`, `provider`, `user` |
+| `receiver_id` | uuid | NULL when receiver is agent |
+| `content` | text | NOT NULL |
+| `confidence_score` | real | |
+| `channel` | text | `chat`, `email`, `sms`, `system` |
+| `agentmail_message_id` | text | |
+| `analysis` | jsonb | AI analysis of inbound messages |
+| `decision` | jsonb | AI decision recommendation |
+| `metadata` | jsonb | |
+| `created_at` | timestamptz | |
+
+### pricing_history
+
+Immutable record of price quotes. Amounts in cents.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | Primary key |
+| `provider_id` | uuid | FK → `providers`, NOT NULL |
+| `event_id` | uuid | FK → `events` |
+| `message_id` | uuid | FK → `messages` |
+| `pricing_type` | text | `all_in`, `per_person`, `min_spend`, `per_hour`, `flat_rate` |
+| `amount` | int | In cents, NOT NULL |
+| `stage` | text | `offer`, `counter`, `finalized` |
+| `deposit_required` | int | In cents |
+| `includes` | text[] | e.g. `{catering, AV}` |
+| `headcount` | int | |
+| `markdown` | text | |
+| `confidence_score` | real | |
+| `created_at` | timestamptz | |
+
+### proposals
+
+Event proposals with cost estimates and Stripe payment links.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | Primary key |
+| `event_id` | uuid | FK → `events`, NOT NULL |
+| `provider_ids` | uuid[] | The 1–3 shortlisted providers |
+| `summary` | text | Proposal text shown to user |
+| `estimated_cost` | int | In cents |
+| `status` | text | `pending`, `approved`, `rejected`, `revised` |
+| `stripe_payment_link` | text | |
+| `stripe_payment_status` | text | `pending`, `paid` |
+| `approved_at` | timestamptz | |
+| `created_at` | timestamptz | |
+
+### pending_approvals
+
+Email drafts awaiting human review before sending.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | uuid | Primary key |
+| `event_provider_id` | uuid | FK → `event_providers`, NOT NULL |
+| `to_email` | text | NOT NULL |
+| `subject` | text | NOT NULL |
+| `body_text` | text | NOT NULL |
+| `body_html` | text | |
+| `reply_to_message_id` | text | |
+| `email_type` | text | `initial_outreach`, `follow_up`, `negotiation` |
+| `status` | text | `pending`, `approved`, `rejected`, `edited_and_approved` |
+| `reviewed_at` | timestamptz | |
+| `created_at` | timestamptz | |
+
+## Status values
+
+### Event status
+
+| Status | Meaning |
+|--------|---------|
+| `draft_incomplete` | Event created, missing required fields |
+| `draft_complete` | All fields collected, ready for outreach |
+| `proposal_sent` | Proposal generated and sent to user |
+| `invoice_sent` | Invoice generated |
+| `planning` | Active outreach in progress |
+| `complete` | Event fully planned |
+| `expired` | Event expired |
+
+### Contact status
+
+The `event_providers.status` field tracks the outreach lifecycle:
+
+| Status | Meaning |
+|--------|---------|
+| `shortlisted` | Added to consideration |
+| `queued` | Ready for outreach |
+| `pending_approval` | Email draft awaiting human review |
+| `outreach_sent` | Initial email sent |
+| `awaiting_reply` | Waiting for provider response |
+| `conversing` | Active back-and-forth |
+| `viable` | Provider confirmed as a good option |
+| `rejected` | Provider not suitable |
+| `booked` | Provider confirmed and booked |
+| `closed` | Communication ended |

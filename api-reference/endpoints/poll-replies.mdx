@@ -1,0 +1,41 @@
+---
+title: Poll Replies
+description: Poll AgentMail for new provider replies.
+---
+
+## POST /api/poll-replies
+
+Checks AgentMail for new inbound emails from providers who have `awaiting_reply` status. Stores new messages and triggers processing via Inngest.
+
+### Request body
+
+No body required.
+
+### Response
+
+```json
+{
+  "ok": true,
+  "checked": 3,
+  "newMessages": 1
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `ok` | boolean | Whether the poll completed successfully |
+| `checked` | number | Number of contacts checked |
+| `newMessages` | number | Number of new messages found and stored |
+
+### Authentication
+
+Requires a valid Supabase session.
+
+### Rate limiting
+
+Limited to 10 requests per minute per user.
+
+### Notes
+
+- Only polls contacts with `status: 'awaiting_reply'`
+- New messages trigger `message.inbound.new` Inngest events for automated analysis and decision-making
